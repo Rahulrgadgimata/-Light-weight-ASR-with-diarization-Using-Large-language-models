@@ -1,0 +1,26 @@
+# Secrets
+.env
+hugging_face_token.md
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Claude Code
+.claude/
+
+# Logs
+logs/
+
+# transcripts
+meeting_transcriptions/
+
+# local scratch files
+local/
+venv/

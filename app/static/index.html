@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Audio Transcription & Diarization</title>
+    <!-- Modern Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/index.css">
+</head>
+<body>
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <main class="container">
+        <header>
+            <h1>AI Speech to Text</h1>
+            <p>Upload your audio file to generate a speaker-diarized transcript instantly.</p>
+            <br>
+            <a href="/static/live.html" class="secondary-btn" style="text-decoration: none; display: inline-block;">Try Live Transcription</a>
+        </header>
+
+        <section id="upload-section" class="glass-card active">
+            <div id="dropzone" class="dropzone">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <h3>Drag & Drop your audio here</h3>
+                <p>or click to browse files (MP3, WAV, M4A)</p>
+                <input type="file" id="fileInput" accept="audio/*" hidden>
+            </div>
+            
+            <div id="file-info" class="hidden">
+                <p id="filename-display"></p>
+                <button id="submitBtn" class="primary-btn">Transcribe Audio</button>
+            </div>
+        </section>
+
+        <section id="processing-section" class="glass-card hidden">
+            <div class="loader">
+                <div class="pulse"></div>
+            </div>
+            <h2 id="processing-status">Analyzing Audio...</h2>
+            <p id="processing-time">This usually takes a few minutes.</p>
+        </section>
+
+        <section id="result-section" class="glass-card hidden">
+            <div class="result-header">
+                <h2>Transcript</h2>
+                <button id="newBtn" class="secondary-btn">New Transcription</button>
+            </div>
+            <div class="stats" id="transcript-stats">
+                <!-- Stats injected here -->
+            </div>
+            <div id="transcript-container" class="transcript-container">
+                <!-- Chat lines injected here -->
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

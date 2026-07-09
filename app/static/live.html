@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live AI Transcription</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/index.css">
+    <style>
+        .live-container {
+            max-width: 900px;
+        }
+        .mic-button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: var(--text-muted);
+        }
+        .mic-button:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .mic-button.recording {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: #ef4444;
+            color: #ef4444;
+            animation: pulse-red 1.5s infinite;
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .live-transcript {
+            font-size: 1.5rem;
+            line-height: 1.6;
+            min-height: 200px;
+            text-align: left;
+            border-top: 1px solid var(--border);
+            padding-top: 2rem;
+            color: #fff;
+        }
+        .live-transcript span {
+            opacity: 0;
+            animation: fadeIn 0.5s forwards;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        .back-link {
+            position: absolute;
+            top: 2rem;
+            left: 2rem;
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <a href="/static/index.html" class="back-link">← Back to File Upload</a>
+
+    <main class="container live-container">
+        <header>
+            <h1>Live Streaming STT</h1>
+            <p>Click the microphone and start speaking. Transcripts appear in real-time.</p>
+        </header>
+
+        <section class="glass-card active">
+            <div id="micBtn" class="mic-button">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="22"></line>
+                </svg>
+            </div>
+            
+            <p style="text-align: center; margin-bottom: 2rem;" id="status-text">Ready to record.</p>
+
+            <div id="transcript" class="live-transcript">
+                <!-- Text appears here -->
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/live.js"></script>
+</body>
+</html>
