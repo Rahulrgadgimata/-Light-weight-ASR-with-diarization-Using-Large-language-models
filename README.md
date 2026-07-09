@@ -1,4 +1,4 @@
-# 🚀 Lightning-Fast AI Speech-to-Text & Diarization
+# 🚀 Light-weight-ASR-with-diarization-Using-LLM
 
 A cutting-edge, hybrid architecture server that provides blazing-fast Speech-to-Text (STT) and accurate Speaker Diarization. It combines the raw speed of **Groq's Cloud LPU hardware** for instant transcription with the accuracy of local **Pyannote Neural Networks** for speaker identification.
 
