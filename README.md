@@ -1,4 +1,4 @@
-# 🚀 Light-weight-ASR-with-diarization-Using-LLM
+# 🚀 -Light-weight-ASR-with-diarization-Using-Large-language-models
 
 A cutting-edge, hybrid architecture server that provides blazing-fast Speech-to-Text (STT) and accurate Speaker Diarization. It combines the raw speed of **Groq's Cloud LPU hardware** for instant transcription with the accuracy of local **Pyannote Neural Networks** for speaker identification.
 
