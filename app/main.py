@@ -27,6 +27,8 @@ from pydantic import BaseModel
 import dotenv
 from groq import Groq
 
+import scipy.io.wavfile
+
 dotenv.load_dotenv("../.env")
 
 HF_TOKEN = os.environ.get("HF_TOKEN", "")
@@ -68,6 +70,7 @@ jobs: dict[str, dict] = {}
 job_queue: asyncio.Queue = None
 
 _embedding_inference = None
+_whisper_model = None
 
 
 def get_embedding_inference():
@@ -79,6 +82,16 @@ def get_embedding_inference():
         )
         _embedding_inference = Inference(model, window="whole")
     return _embedding_inference
+
+
+def get_whisper_model():
+    global _whisper_model
+    if _whisper_model is None:
+        _whisper_model = whisperx.load_model("large-v3", device=DEVICE, compute_type=COMPUTE_TYPE)
+    return _whisper_model
+
+
+# FunASR has been replaced by Groq + WhisperX for Live Streaming
 
 
 def speakers_file_path() -> Path:
@@ -287,22 +300,12 @@ def cluster_speakers_by_voice(segments: list, audio: np.ndarray, sr: int = 16000
 def run_whisperx(audio_path: str, min_speakers: Optional[int], max_speakers: Optional[int], job_id: str, jobs_dict: dict) -> dict:
     start_time = time.time()
 
-    # STEP 1: Groq transcribes the audio instantly with timestamps
-    jobs_dict[job_id]["status"] = "transcribing with groq (1/2)"
+    # STEP 1: Local Whisper transcribes the audio
+    jobs_dict[job_id]["status"] = "transcribing with local whisper (1/2)"
     
-    with open(audio_path, "rb") as f:
-        transcription = groq_client.audio.transcriptions.create(
-            file=("audio.mp3", f.read()),
-            model="whisper-large-v3-turbo",
-            response_format="verbose_json"
-        )
-    
-    # Convert Groq segments to whisperx-compatible format
-    segs = [{"text": s["text"] if isinstance(s, dict) else s.text,
-             "start": s["start"] if isinstance(s, dict) else s.start,
-             "end": s["end"] if isinstance(s, dict) else s.end} for s in transcription.segments]
-    
-    result = {"segments": segs, "language": "en"}
+    model = get_whisper_model()
+    audio = whisperx.load_audio(audio_path)
+    result = model.transcribe(audio, batch_size=8)
     
     # STEP 2: Pyannote diarization for accurate speaker identification
     jobs_dict[job_id]["status"] = "identifying speakers with pyannote (2/2)"
@@ -395,8 +398,8 @@ async def job_worker():
                 "started_at": started_at,
                 "completed_at": datetime.utcnow().isoformat(),
                 "processing_time": f"{elapsed:.1f}s",
-                "device": "groq-cloud",
-                "compute_type": "whisper-large-v3-turbo + llama-3.3-70b",
+                "device": "local",
+                "compute_type": "whisper-large-v3 + pyannote",
                 "speakers_detected": speakers_detected,
                 "speakers_identified": json.dumps(speaker_mapping) if speaker_mapping else "none",
                 "segments": len(result["segments"]),
@@ -461,7 +464,7 @@ def read_root():
     return RedirectResponse(url="/static/index.html")
 
 
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 
 
 @app.get("/version")
@@ -477,29 +480,103 @@ def health():
 @app.websocket("/ws/live")
 async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
+    
+    # 5 seconds of audio at 16000Hz
+    chunk_stride = 16000 * 5  
+    audio_buffer = np.array([], dtype=np.int16)
+    
     try:
         while True:
             data = await websocket.receive_bytes()
-            with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as tmp:
-                tmp.write(data)
-                tmp_name = tmp.name
+            if not data:
+                continue
             
-            try:
-                # Use Groq for instant live text
-                with open(tmp_name, "rb") as f:
-                    transcription = groq_client.audio.transcriptions.create(
-                        file=("chunk.webm", f.read()),
-                        model="whisper-large-v3-turbo"
-                    )
-                if transcription.text.strip():
-                    await websocket.send_text(transcription.text.strip())
-            except Exception as e:
-                pass
-            finally:
-                if os.path.exists(tmp_name):
-                    os.unlink(tmp_name)
+            # Append raw PCM16 bytes
+            incoming_array = np.frombuffer(data, dtype=np.int16)
+            audio_buffer = np.concatenate((audio_buffer, incoming_array))
+            
+            while len(audio_buffer) >= chunk_stride:
+                chunk = audio_buffer[:chunk_stride]
+                audio_buffer = audio_buffer[chunk_stride:]
+                
+                # Write to temp WAV file
+                tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
+                scipy.io.wavfile.write(tmp.name, 16000, chunk)
+                tmp.close()
+                
+                def do_transcribe(audio_path=tmp.name):
+                    """Local transcription for live mode (no diarization)."""
+                    try:
+                        model = get_whisper_model()
+                        audio = whisperx.load_audio(audio_path)
+                        result = model.transcribe(audio, batch_size=8)
+                        return " ".join([s["text"] for s in result["segments"]])
+                    finally:
+                        if os.path.exists(audio_path):
+                            os.unlink(audio_path)
+                
+                loop = asyncio.get_event_loop()
+                transcript_text = await loop.run_in_executor(None, do_transcribe)
+                
+                if transcript_text and transcript_text.strip():
+                    print("Live chunk:", transcript_text.strip())
+                    await websocket.send_text(transcript_text.strip())
     except WebSocketDisconnect:
         pass
+    except Exception as e:
+        print(f"Error during live transcription: {e}")
+
+
+class SummaryRequest(BaseModel):
+    text: str
+
+
+@app.post("/api/summary")
+async def generate_summary(body: SummaryRequest):
+    """Generate an AI summary of a transcript using Groq Qwen model."""
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="No transcript text provided")
+    
+    prompt = f"""You are an expert conversation analyst. Analyze the following transcript and provide a structured summary.
+
+Transcript:
+---
+{body.text.strip()}
+---
+
+Provide your analysis in this exact format:
+
+**Topic:** [Main topic/subject of the conversation in 1-2 sentences]
+
+**Summary:** [A concise 3-5 sentence summary of what was discussed]
+
+**Key Points:**
+- [Key point 1]
+- [Key point 2]
+- [Key point 3]
+
+**Speaker Interests:** [What the speaker(s) seem interested in or focused on]
+
+**Sentiment:** [Overall tone - positive, neutral, negative, mixed]
+
+**Action Items:** [Any tasks, follow-ups, or next steps mentioned, or "None identified"]"""
+
+    def call_qwen():
+        response = groq_client.chat.completions.create(
+            model="qwen/qwen3-32b",
+            messages=[
+                {"role": "system", "content": "You are a helpful assistant that analyzes transcripts and provides structured summaries. Be concise and insightful. Do not include any thinking or reasoning process in your response - just provide the analysis directly."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.3,
+            max_tokens=1500
+        )
+        return response.choices[0].message.content
+    
+    loop = asyncio.get_event_loop()
+    summary = await loop.run_in_executor(None, call_qwen)
+    
+    return {"summary": summary}
 
 
 @app.post("/transcribe")

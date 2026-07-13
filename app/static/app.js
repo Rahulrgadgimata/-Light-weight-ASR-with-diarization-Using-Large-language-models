@@ -5,6 +5,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const filenameDisplay = document.getElementById('filename-display');
     const submitBtn = document.getElementById('submitBtn');
     const newBtn = document.getElementById('newBtn');
+    const summaryBtn = document.getElementById('summaryBtn');
+    const summaryPanel = document.getElementById('summaryPanel');
+    const summaryContent = document.getElementById('summaryContent');
 
     const uploadSection = document.getElementById('upload-section');
     const processingSection = document.getElementById('processing-section');
@@ -13,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let selectedFile = null;
     let pollInterval = null;
+    let currentTranscriptText = '';  // Store transcript text for summary
 
     // --- Drag & Drop logic ---
     dropzone.addEventListener('click', () => fileInput.click());
@@ -168,6 +172,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 container.appendChild(div);
             }
         });
+
+        // Store the raw transcript text for summary
+        currentTranscriptText = result.text;
     }
 
     function formatTime(seconds) {
@@ -182,7 +189,47 @@ document.addEventListener('DOMContentLoaded', () => {
         fileInput.value = '';
         dropzone.style.display = 'block';
         fileInfo.classList.add('hidden');
+        currentTranscriptText = '';
+        summaryPanel.classList.remove('visible');
         switchSection(resultSection, uploadSection);
+    });
+
+    // --- AI Summary ---
+    summaryBtn.addEventListener('click', async () => {
+        if (!currentTranscriptText.trim()) return;
+
+        summaryBtn.disabled = true;
+        summaryBtn.textContent = '⏳ Generating Summary...';
+        summaryPanel.classList.remove('visible');
+
+        try {
+            const res = await fetch('/api/summary', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: currentTranscriptText })
+            });
+            const data = await res.json();
+
+            if (data.summary) {
+                let html = data.summary
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\n- /g, '\n• ')
+                    .replace(/\n/g, '<br>');
+                summaryContent.innerHTML = html;
+                summaryPanel.classList.add('visible');
+                window.scrollTo(0, document.body.scrollHeight);
+            } else {
+                summaryContent.textContent = 'Failed to generate summary.';
+                summaryPanel.classList.add('visible');
+            }
+        } catch (err) {
+            console.error('Summary error:', err);
+            summaryContent.textContent = 'Error generating summary: ' + err.message;
+            summaryPanel.classList.add('visible');
+        } finally {
+            summaryBtn.disabled = false;
+            summaryBtn.textContent = '✨ Get AI Summary';
+        }
     });
 
     function switchSection(hideElem, showElem) {
